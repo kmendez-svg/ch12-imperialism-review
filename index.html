@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reach of Imperialism Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a confident classroom game show, projected for three seniors; big, legible, a little theatrical
+   IDEA: an 1890s atlas plate, where every round is a region coloured like an imperial map
+   PICTURE: the round board itself, five map coloured tiles, then one huge prompt card per question
+   COLOUR and TYPE: deep ocean ink ground, white cards, empire pink accent; DM Serif Display + Source Sans 3
+   LAYOUT: header strip, board or question stage, sticky scoreboard of three players at the bottom */
+:root{color-scheme:light dark;--sea:light-dark(#14304d,#0a1828);--card:light-dark(#ffffff,#13263c);--ink:light-dark(#14202e,#eef3f8);--soft:light-dark(#5b6b7d,#9fb2c6);--pink:#e5587a;--gold:#e9b949;--line:light-dark(#d9e1ea,#24405e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--ink);font:18px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:150px}
+h1,h2,h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:18px max(4vw,16px);color:#fff}
+header h1{font-size:clamp(26px,3.4vw,40px);flex:1 1 320px}
+header h1 small{display:block;font:600 15px/1.3 "Source Sans 3",sans-serif;color:#b9cbe0;margin-top:6px}
+.hbtn{background:rgba(255,255,255,.12);color:#fff;padding:8px 16px}
+.hbtn:hover{background:rgba(255,255,255,.22)}
+.tmr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.08);border-radius:14px;padding:6px 8px 6px 14px}
+.tmr .clock{font:400 clamp(30px,3.4vw,42px)/1 "DM Serif Display",serif;min-width:3.2ch;text-align:right;font-variant-numeric:tabular-nums}
+.tmr.low .clock{color:var(--gold)}
+.tmr.done{background:var(--pink);animation:flash .5s 4}
+@keyframes flash{50%{opacity:.4}}
+.tmr button{background:rgba(255,255,255,.14);color:#fff;padding:6px 12px;min-height:40px;font-weight:600;font-size:15px}
+.tmr button.go{background:#1f8a5b;min-width:76px}
+.tmr button:hover{background:rgba(255,255,255,.26)}.tmr button.go:hover{background:#26a36c}
+</style>
+<header>
+  <h1>The Reach of Imperialism<small>WCA World History II · Chapter 12 Review Game</small></h1>
+  <div class="tmr" id="tmr" aria-label="Timer">
+    <span class="clock" id="clock" aria-live="off">0:30</span>
+    <button class="go" id="tGo">Start</button>
+    <button id="tReset">Reset</button>
+    <button data-s="20">0:20</button><button data-s="30">0:30</button><button data-s="60">1:00</button><button data-s="120">2:00</button><button data-s="240">4:00</button>
+  </div>
+  <button class="hbtn" id="homeBtn">Round board</button>
+  <button class="hbtn" id="resetBtn">Reset game</button>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 24px}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+.tile{position:relative;text-align:left;color:#14202e;padding:22px 20px 20px;border-radius:16px;min-height:220px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 0 rgba(0,0,0,.25);transition:transform .15s}
+.tile:hover{transform:translateY(-4px)}
+.tile .n{font:700 14px "Source Sans 3",sans-serif;opacity:.7}
+.tile h2{font-size:30px}
+.tile p{margin:0;font-size:16px;line-height:1.4}
+.tile .pts{margin-top:auto;font-weight:700;font-size:15px}
+.tile .done{position:absolute;top:14px;right:16px;font-size:13px;font-weight:700;background:rgba(0,0,0,.15);padding:2px 10px;border-radius:99px}
+.intro{color:#d6e2ef;max-width:70ch;margin:0 0 20px}
+</style>
+<main id="app"></main>
+
+<style>
+.stage{background:var(--card);border-radius:18px;padding:clamp(20px,3vw,40px);box-shadow:0 12px 0 rgba(0,0,0,.25)}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.chip{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:700;font-size:14px;color:#14202e}
+.count{color:var(--soft);font-weight:600;font-size:15px}
+.rules{color:var(--soft);font-size:16px;margin:0 0 18px;max-width:80ch}
+.prompt{font-family:"DM Serif Display",Georgia,serif;font-size:clamp(28px,3.6vw,46px);line-height:1.15;margin:0 0 22px;text-wrap:balance}
+.clues{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:10px}
+.clues li{padding:14px 18px;border-radius:12px;border:2px dashed var(--line);font-size:clamp(19px,2vw,24px);color:var(--soft)}
+.clues li.on{border-style:solid;border-color:var(--pink);color:var(--ink);background:light-dark(#fff3f6,#2a1c2a)}
+.clues li b{color:var(--pink);margin-right:8px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:0 0 22px}
+.opt{padding:18px;border-radius:12px;background:light-dark(#eef3f8,#1b3350);font-size:clamp(19px,2vw,24px);font-weight:600;display:flex;gap:12px;align-items:flex-start}
+.opt b{color:var(--pink);font-family:"DM Serif Display",serif;font-size:1.2em;line-height:1}
+.opt.right{background:var(--gold);color:#14202e}
+.opt.right b{color:#14202e}
+.opt small{display:block;font-weight:400;font-size:16px;margin-top:4px}
+.answer{border-left:6px solid var(--gold);background:light-dark(#fff8e6,#2a2614);padding:16px 20px;border-radius:0 12px 12px 0;margin:0 0 22px;font-size:clamp(18px,1.8vw,22px)}
+.answer h3{font-size:clamp(24px,2.6vw,34px);margin-bottom:6px}
+.answer p{margin:6px 0 0}
+.answer ul{margin:8px 0 0;padding-left:22px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.b1{background:var(--pink);color:#fff;padding:10px 20px;font-weight:700}
+.b2{background:light-dark(#e6ecf3,#21405f);color:var(--ink);padding:10px 18px;font-weight:600}
+.b1:disabled,.b2:disabled{opacity:.4;cursor:default}
+.award{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.award span{font-weight:700;color:var(--soft);font-size:15px;margin-right:4px}
+.aw{background:#1f8a5b;color:#fff;padding:8px 14px;font-weight:700}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;width:100%}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:light-dark(#eef3f8,#1b3350);border-radius:12px;padding:8px 10px}
+.pick strong{flex:1 1 100%;font-size:17px}
+.pk{background:light-dark(#fff,#13263c);color:var(--ink);border:2px solid var(--line);padding:6px 14px;font-weight:700;min-width:56px}
+.pk.on{background:#1f8a5b;border-color:#1f8a5b;color:#fff}
+.pk.on.neg{background:#b23a4f;border-color:#b23a4f}
+.aw.neg{background:#b23a4f}
+.wag{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:16px}
+.wag div{background:light-dark(#eef3f8,#1b3350);border-radius:12px;padding:12px}
+.wag label{display:block;font-weight:700;margin-bottom:6px}
+.wag input{width:100%;font-size:18px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px}
+.wag .row{display:flex;gap:8px}
+.wag .row button{flex:1}
+</style>
+
+<style>
+.score{position:fixed;left:0;right:0;bottom:0;background:rgba(8,18,30,.94);backdrop-filter:blur(6px);padding:10px max(4vw,16px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;z-index:5}
+.p{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.07);border-radius:12px;padding:8px 12px;color:#fff}
+.p input{flex:1;background:transparent;border:0;color:#fff;font:700 17px "Source Sans 3",sans-serif;min-height:40px;padding:0 4px;border-radius:6px}
+.p .s{font-family:"DM Serif Display",serif;font-size:clamp(28px,3vw,40px);min-width:2ch;text-align:right;line-height:1}
+.p button{background:rgba(255,255,255,.12);color:#fff;width:40px;min-height:40px;padding:0;font-weight:700}
+.p:nth-child(1){box-shadow:inset 5px 0 0 #f2a0b4}.p:nth-child(2){box-shadow:inset 5px 0 0 #9fd3a8}.p:nth-child(3){box-shadow:inset 5px 0 0 #c3b2e8}
+.reset{position:fixed;right:10px;bottom:118px;z-index:6;background:rgba(255,255,255,.12);color:#cfe0f0;font-size:14px;padding:6px 12px;min-height:36px}
+@media(max-width:700px){.score{grid-template-columns:1fr;gap:6px}.p .s{font-size:26px}body{padding-bottom:230px}.reset{bottom:200px}}
+</style>
+<div class="score" id="score"></div>
+
+<script>
+{
+const ROUNDS=[
+{id:'lightning',secs:20,title:'Lightning Round',color:'#f2a0b4',blurb:'Fast recall across Lessons 2, 3, and 4.',pts:'1 point each',
+ rules:'Everyone writes an answer on a mini whiteboard. Reveal together. One point for each correct answer.',type:'qa',val:1,
+ items:[
+ ['What waterway made Britain determined to control Egypt and then Sudan?','The Suez Canal'],
+ ['What 1884 to 1885 meeting divided Africa among European powers, and who was missing from the table?','The Berlin Conference; no Africans were present'],
+ ['Which two African nations stayed independent?','Ethiopia and Liberia'],
+ ['Which Dutch descended settlers made the Great Trek in southern Africa?','The Boers'],
+ ['Which Zulu chief surrendered to the British in 1879?','Cetewayo'],
+ ['What were the Indian soldiers hired by the British East India Company called?','Sepoys'],
+ ['What rumor sparked the Great Rebellion of 1857?','That new rifle cartridges were greased with cow and pig fat'],
+ ['At what town near Delhi did the Great Rebellion begin?','Meerut'],
+ ['What title did Queen Victoria take in 1876?','Empress of India'],
+ ['What organization, founded in 1885, asked for Indians to have a share in governing India?','The Indian National Congress (INC)'],
+ ['What was the rallying cry after the USS Maine exploded in Havana harbor in 1898?','“Remember the Maine!”'],
+ ['What term means using loans and investment to gain power over other countries?','Dollar diplomacy'],
+ ['Which revolutionary led armed masses in northern Mexico?','Pancho Villa'],
+ ['Which article of the Mexican Constitution of 1917 guaranteed an eight hour workday?','Article 123'],
+ ['From 1880 to 1914, about 3 million Europeans settled in which Latin American country?','Argentina']
+ ]},
+{id:'who',secs:60,title:'Who Am I?',color:'#9fd3a8',blurb:'Guess the person from as few clues as possible.',pts:'4, 3, 2 or 1 points',
+ rules:'Reveal one clue at a time. When a student is ready, they write a guess and flip the whiteboard over to lock it in. A correct guess earns the points showing when it was locked. A wrong guess means they sit out the rest of that person.',type:'clues',
+ items:[
+ {c:['I was a king in southern Africa.','Men came to my country asking for a place to dig for gold.','I signed a document I was told contained my words, then learned I had given away the rights to all the minerals in my country.','I wrote a letter to Queen Victoria complaining that I had been tricked.'],a:'Lobengula'},
+ {c:['My people were some of the fiercest fighters in colonial Africa.','In my “buffalo” battle plan, the “chest” attacked head on.','The “horns” raced around the sides to attack from behind.','I was a Zulu leader who helped my people resist European control during my lifetime.'],a:'Shaka'},
+ {c:['I was a missionary who went to Central Africa.','I lost contact with the outside world for years.','An American journalist, Henry Stanley, was sent to find me.','When he found me, he asked a famous question: “Dr. ___, I presume?”'],a:'David Livingstone'},
+ {c:['I hired Henry Stanley to set up settlements in Central Africa.','My moves in the Congo pushed France to expand its own claims.','Business owners in my colony demanded forced labor.','I was the king of Belgium.'],a:'King Leopold II'},
+ {c:['I made a fortune from diamond mining in southern Africa.','I worked to spread British power across southern Africa.','My push for British control helped lead to war with the Boers.','Rhodesia was named after me.'],a:'Cecil Rhodes'},
+ {c:['I spoke to the British Parliament in 1835.','I helped set up India’s English language school system.','I said a single shelf of a good European library was worth the whole native literature of India and Arabia.','Tagore’s writing pushes back against my views.'],a:'Thomas Macaulay'},
+ {c:['I studied law in London.','In 1893 I went to South Africa and organized Indians to protest unjust laws.','I returned home in 1914 and revitalized the independence movement.','I led nonviolent resistance against British rule in India.'],a:'Mohandas Gandhi'},
+ {c:['I backed a 1903 revolt that helped a new nation break away from Colombia.','When Europeans threatened the Dominican Republic over debts, the United States took over its debt collection.','My motto was “Talk softly and carry a big stick.”','A 1904 addition to the Monroe Doctrine carries my name.'],a:'Theodore Roosevelt'},
+ {c:['The army, foreign capitalists, large landowners, and the Catholic Church did well under me.','Under my rule, 95 percent of the rural population owned no land.','I ruled Mexico as a dictator from 1877 to 1911.','Francisco Madero forced me from power.'],a:'Porfirio Díaz'},
+ {c:['I came from the southern Mexican state of Morelos.','I led landless peasants to seize and redistribute the estates of wealthy landholders.','I refused to disarm, even after Madero took power.','My followers fought under the cry “Tierra y Libertad.”'],a:'Emiliano Zapata'}
+ ]},
+{id:'time',secs:60,title:'Timeline Lock',color:'#c3b2e8',blurb:'Put five events in the right order.',pts:'3 or 1 points',
+ rules:'Write the five letters in order from earliest to latest. Three points for a perfect order. One point if only two events are swapped. Set 4 mixes all three lessons.',type:'order',
+ items:[
+ {t:'Set 1: Africa',e:[['Liberia declares itself an independent republic',1847],['Zulu chief Cetewayo surrenders to the British',1879],['Berlin Conference begins',1884],['Lobengula signs away mining rights to Rhodes’s agents',1888],['Boer War begins',1899]],mix:[3,0,4,2,1]},
+ {t:'Set 2: India',e:[['Macaulay speaks to Parliament about Indian education',1835],['Sepoys rise up in the Great Rebellion',1857],['Queen Victoria becomes Empress of India',1876],['Indian National Congress is founded',1885],['Gandhi goes to South Africa to work for a law firm',1893]],mix:[2,4,0,3,1]},
+ {t:'Set 3: Latin America',e:[['Porfirio Díaz begins his dictatorship',1877],['Spanish-American War',1898],['Roosevelt Corollary',1904],['Madero forces Díaz from power',1911],['Mexico enacts a new constitution',1917]],mix:[4,1,3,0,2]},
+ {t:'Set 4: Whole chapter',e:[['Monroe Doctrine',1823],['Great Rebellion in India',1857],['Berlin Conference begins',1884],['Panama breaks away from Colombia',1903],['Gandhi returns to India',1914]],mix:[1,3,0,4,2]}
+ ]},
+{id:'odd',secs:60,title:'Odd One Out',color:'#f5c26b',blurb:'Spot the one that doesn’t belong and defend it.',pts:'2 points',
+ rules:'Pick the odd one out and write one sentence explaining why. Two points for a correct choice with a solid reason. A different choice can earn the points if the reasoning is historically accurate.',type:'odd',
+ items:[
+ {o:['Egypt','Sudan','Ethiopia','The Congo'],a:2,w:'Ethiopia stayed independent. Egypt and Sudan came under British control, and the Congo was ruled by Leopold II.'},
+ {o:['Leopold II','Cecil Rhodes','Henry Stanley','Lobengula'],a:3,w:'Lobengula was an African king whom Europeans took advantage of. The others helped extend European control in Africa.'},
+ {o:['Rumor of greased cartridges','Sepoys humiliated and jailed at Meerut','Princes angry that the British took their land','Queen Victoria becomes Empress of India'],a:3,w:'Queen Victoria’s new title was an effect of the Great Rebellion. The other three were causes.'},
+ {o:['New school system','Railroads','Postal service','Growing cotton instead of food'],a:3,w:'Growing cotton for export led to famine, and 30 million Indians starved. The others are often listed as benefits of British rule.'},
+ {o:['The army','Foreign capitalists','Large landowners','Landless peasants'],a:3,w:'Landless peasants paid the price under Díaz. The other three benefited from his rule.'},
+ {o:['Roosevelt Corollary','Dollar diplomacy','Panama Canal','Constitution of 1917'],a:3,w:'The Constitution of 1917 was Mexico’s own reform. The other three extended United States power in Latin America.'},
+ {o:['Mohandas Gandhi','Indian National Congress','Muslim League','The Great Rebellion'],a:3,w:'The Great Rebellion was an armed uprising. The others pushed for change through political organizing or nonviolent resistance.'}
+ ]},
+{id:'clash',secs:90,title:'Concept Clash',color:'#8ec5e8',blurb:'Explain the difference between two look alike terms.',pts:'2 or 1 points',
+ rules:'Write one or two sentences explaining the difference. Two points for a clear, accurate difference. One point for defining only one term correctly.',type:'qa',val:2,half:true,
+ items:[
+ ['Direct rule vs. indirect rule','Under direct rule, used by France, Europeans replaced local rulers with their own officials. Under indirect rule, used by Britain, Europeans governed through existing local leaders.'],
+ ['Protectorate vs. annex','A protectorate keeps its own government but is controlled by an outside power, as Cuba was after 1898. To annex is to take over a territory and make it part of your own country, as the United States did with Puerto Rico.'],
+ ['The Monroe Doctrine (1823) vs. the Roosevelt Corollary (1904)','The Monroe Doctrine warned European powers that new colonies in the Americas would be seen as a hostile act. The Roosevelt Corollary went further: the United States claimed the right to intervene in Latin American nations itself, acting as the “policeman” of the Western Hemisphere.'],
+ ['Mutiny vs. rebellion','A mutiny is a revolt by soldiers against their own officers. A rebellion is an uprising against an unjust government or ruler. Calling 1857 a mutiny let the British present themselves as the rightful rulers.'],
+ ['Viceroy vs. civil servant','A viceroy was a governor who ruled India as the representative of the British monarch. Civil servants were British officials who handled public issues and helped the viceroy run the country.'],
+ ['Dollar diplomacy vs. intervention','Dollar diplomacy used loans and investment to gain power over other countries. Intervention meant stepping into another country’s affairs, often with force, as when U.S. Marines occupied Haiti from 1915 to 1934.']
+ ]},
+{id:'final',secs:240,title:'Final Wager',color:'#e5587a',blurb:'Bet your points on one big question.',pts:'Wager up to your score',
+ rules:'Each student writes a wager before seeing the question. Then they get four minutes to write. Full wager for a strong answer with specific evidence from two different lessons. Lose the wager for an answer without specific evidence.',type:'final',
+ items:[
+ {q:'How do some groups resist control by others? Using specific examples from two different lessons in Chapter 12, explain two different ways people resisted imperialism and judge which was more effective.',
+  k:['Armed resistance: the Zulu under Shaka resisted during his lifetime, and Cetewayo fought the British until he surrendered in 1879; sepoys rose up in the Great Rebellion of 1857 but were crushed.','Why armed resistance often failed: superior European weapons, better organization, and Hindu and Muslim rivalries in India.','Political organizing: the Indian National Congress (1885) and the Muslim League; African nationalists educated in Western schools formed political parties.','Nonviolent resistance: Gandhi revitalized the independence movement after 1914, and India won independence in 1947.','Revolution and reform: Zapata and Villa fought for land, and the Constitution of 1917 limited foreign investors and protected workers.','Cultural resistance: Tagore and Indian language newspapers helped build a national identity.','Strong answers name two methods, use two lessons, and give a reason for their judgment.']}
+ ]}
+];
+
+const app=document.getElementById('app'),scoreEl=document.getElementById('score');
+const LET='ABCDE';
+let st={names:['Player 1','Player 2','Player 3'],pts:[0,0,0],done:{},aw:{}};
+try{const s=JSON.parse(localStorage.getItem('ch12game')||'null');if(s&&s.pts)st=s}catch(e){}
+st.aw=st.aw||{};
+const save=()=>{try{localStorage.setItem('ch12game',JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cur=null;
+
+function drawScore(){
+ scoreEl.innerHTML=st.names.map((n,i)=>`<div class="p"><input aria-label="Player ${i+1} name" data-i="${i}" value="${esc(n)}"><button data-d="-1" data-i="${i}" aria-label="Minus one">−</button><span class="s">${st.pts[i]}</span><button data-d="1" data-i="${i}" aria-label="Plus one">+</button></div>`).join('');
+}
+scoreEl.addEventListener('input',e=>{if(e.target.matches('input')){st.names[+e.target.dataset.i]=e.target.value;save()}});
+scoreEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;give(+b.dataset.i,+b.dataset.d)});
+function give(i,n){st.pts[i]+=n;save();drawScore();if(cur&&cur.r.type!=='final')renderQ()}
+
+function home(){
+ cur=null;
+ app.innerHTML=`<div class="board">${ROUNDS.map((r,i)=>`<button class="tile" data-r="${i}" style="background:${r.color}">${st.done[r.id]?'<span class="done">played</span>':''}<span class="n">Round ${i+1}</span><h2>${r.title}</h2><p>${r.blurb}</p><span class="pts">${r.pts} · ${r.items.length} ${r.type==='final'?'question':'questions'}</span></button>`).join('')}</div>`;
+}
+app.addEventListener('input',e=>{const w=e.target.dataset&&e.target.dataset.w;if(w!=null&&cur)cur.wag[+w]=e.target.value});
+app.addEventListener('click',e=>{
+ const t=e.target.closest('[data-r]');if(t&&!cur){cur={r:ROUNDS[+t.dataset.r],q:0,show:false,clue:1,wag:{}};st.done[cur.r.id]=1;save();renderQ();return}
+ const a=e.target.closest('[data-act]');if(!a)return;act(a.dataset.act,a.dataset.i,a.dataset.v);
+});
+
+function act(k,i,v){
+ const r=cur.r;
+ if(k==='reveal')cur.show=true;
+ if(k==='clue')cur.clue=Math.min(cur.clue+1,4);
+ if(k==='next'){if(cur.q<r.items.length-1){cur.q++;cur.show=false;cur.clue=1}else return home()}
+ if(k==='prev'&&cur.q>0){cur.q--;cur.show=false;cur.clue=1}
+ if(k==='give'){give(+i,+v);return}
+ if(k==='pick'){pick(+i,+v);return}
+ if(k==='wager'){
+  const p=+i,got=st.aw.final=st.aw.final||{},prev=got[p]||0,cap=Math.max(st.pts[p]-prev,0);
+  const w=Math.max(0,Math.min(+(cur.wag[p]||0),cap)),d=v==='1'?w:-w,nd=(prev!==0&&Math.sign(prev)===Math.sign(d||(v==='1'?1:-1)))?0:d;
+  st.pts[p]+=nd-prev;if(nd)got[p]=nd;else delete got[p];save();drawScore();renderQ();return}
+ renderQ();
+}
+
+function awardRow(vals){
+ const got=st.aw[cur.key]||{};
+ return `<div class="award"><span>Correct</span><div class="picks">${st.names.map((n,i)=>`<div class="pick"><strong>${esc(n)}</strong>${vals.map(v=>`<button class="pk ${got[i]===v?'on':''}" aria-pressed="${got[i]===v}" data-act="pick" data-i="${i}" data-v="${v}">+${v}</button>`).join('')}</div>`).join('')}</div></div>`;
+}
+function pick(i,v){
+ const k=cur.key,got=st.aw[k]=st.aw[k]||{},prev=got[i]||0,nv=prev===v?0:v;
+ st.pts[i]+=nv-prev;if(nv)got[i]=nv;else delete got[i];
+ save();drawScore();renderQ();
+}
+
+function renderQ(){
+ if(cur.key!==cur.r.id+cur.q){cur.key=cur.r.id+cur.q;tSet(cur.r.secs)}
+ const r=cur.r,it=r.items[cur.q],last=cur.q===r.items.length-1;
+ let body='',vals=[];
+ if(r.type==='qa'){
+  body=`<p class="prompt">${it[0]}</p>${cur.show?`<div class="answer"><h3>${it[1].length<60?it[1]:'Model answer'}</h3>${it[1].length<60?'':`<p>${it[1]}</p>`}</div>`:''}`;
+  vals=r.half?[2,1]:[r.val];
+ }
+ if(r.type==='clues'){
+  const p=5-cur.clue;
+  body=`<ol class="clues">${it.c.map((c,i)=>{const open=i<cur.clue||cur.show;return `<li class="${open?'on':''}"><b>${4-i} ${i===3?'pt':'pts'}</b>${open?c:'Hidden clue'}</li>`}).join('')}</ol>${cur.show?`<div class="answer"><h3>${it.a}</h3>${it.n?`<p>${it.n}</p>`:''}</div>`:''}`;
+  vals=[4,3,2,1];
+ }
+ if(r.type==='order'){
+  body=`<p class="prompt">${it.t}</p><div class="opts">${it.mix.map((m,i)=>`<div class="opt"><b>${LET[i]}</b><span>${it.e[m][0]}</span></div>`).join('')}</div>${cur.show?`<div class="answer"><h3>${it.e.map((_,k)=>LET[it.mix.indexOf(k)]).join('  ')}</h3><ul>${it.e.map((x,k)=>`<li><b>${LET[it.mix.indexOf(k)]}</b> ${x[1]}: ${x[0]}</li>`).join('')}</ul></div>`:''}`;
+  vals=[3,1];
+ }
+ if(r.type==='odd'){
+  body=`<div class="opts">${it.o.map((o,i)=>`<div class="opt ${cur.show&&i===it.a?'right':''}"><b>${LET[i]}</b><span>${o}</span></div>`).join('')}</div>${cur.show?`<div class="answer"><h3>${it.o[it.a]}</h3><p>${it.w}</p></div>`:''}`;
+  vals=[2];
+ }
+ if(r.type==='final'){
+  body=`${cur.show?`<p class="prompt">${it.q}</p><div class="answer"><h3>What a strong answer includes</h3><ul>${it.k.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:`<p class="prompt">Category: Resisting imperialism</p>`}
+  <div class="wag">${st.names.map((n,i)=>{const res=(st.aw.final||{})[i]||0,base=st.pts[i]-res,mx=Math.max(base,0);return `<div><label for="w${i}">${esc(n)} wagers</label><input id="w${i}" data-w="${i}" type="number" min="0" max="${mx}" value="${esc(cur.wag[i]??'')}" placeholder="0 to ${mx}"><div class="row"><button class="pk ${res>0?'on':''}" data-act="wager" data-i="${i}" data-v="1">Correct${res>0?' +'+res:''}</button><button class="pk ${res<0?'on neg':''}" data-act="wager" data-i="${i}" data-v="0">Wrong${res<0?' '+res:''}</button></div></div>`}).join('')}</div>`;
+ }
+ const clueBtn=r.type==='clues'?`<button class="b2" data-act="clue" ${cur.clue>=4||cur.show?'disabled':''}>Next clue</button>`:'';
+ app.innerHTML=`<section class="stage"><div class="top"><span class="chip" style="background:${r.color}">${r.title}</span><span class="count">${r.type==='final'?'Final question':`Question ${cur.q+1} of ${r.items.length}`}</span></div>
+ ${body}
+ <div class="ctrl">${clueBtn}<button class="b1" data-act="reveal" ${cur.show?'disabled':''}>${r.type==='final'?'Reveal question':'Reveal answer'}</button>${cur.q>0?'<button class="b2" data-act="prev">Back</button>':''}<button class="b2" data-act="next">${last?'Back to board':'Next'}</button></div>
+ ${r.type!=='final'&&cur.show?awardRow(vals):''}</section>`;
+}
+
+document.getElementById('homeBtn').onclick=home;
+const T={left:30,set:30,id:null,ac:null},tEl=document.getElementById('tmr'),clk=document.getElementById('clock'),goB=document.getElementById('tGo');
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function tDraw(){clk.textContent=fmt(T.left);tEl.classList.toggle('low',T.left<=5&&T.left>0);goB.textContent=T.id?'Pause':(T.left===0?'Restart':'Start')}
+function beep(){try{const a=T.ac;if(!a)return;[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.25,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch(e){}}
+function tStop(){clearInterval(T.id);T.id=null;tDraw()}
+function tSet(s){tStop();T.set=s;T.left=s;tEl.classList.remove('done');tDraw()}
+function tToggle(){
+ try{T.ac=T.ac||new (window.AudioContext||window.webkitAudioContext)();T.ac.resume&&T.ac.resume()}catch(e){}
+ if(T.id)return tStop();
+ if(T.left===0)T.left=T.set;
+ tEl.classList.remove('done');
+ const end=Date.now()+T.left*1000;
+ T.id=setInterval(()=>{T.left=Math.max(0,Math.ceil((end-Date.now())/1000));if(T.left===0){tStop();tEl.classList.add('done');beep()}tDraw()},200);tDraw();
+}
+goB.onclick=tToggle;
+document.getElementById('tReset').onclick=()=>tSet(T.set);
+tEl.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)tSet(+b.dataset.s)});
+let armed=false;
+document.getElementById('resetBtn').onclick=e=>{
+ if(!armed){armed=true;e.target.textContent='Click again to reset';setTimeout(()=>{armed=false;e.target.textContent='Reset game'},3000);return}
+ armed=false;e.target.textContent='Reset game';st.pts=[0,0,0];st.done={};st.aw={};save();drawScore();home();
+};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input'))return;
+ if(e.key==='t'||e.key==='T'){tToggle();return}
+ if(!cur)return;
+ if(e.key==='ArrowRight')act('next');else if(e.key==='ArrowLeft')act('prev');else if(e.key===' '){e.preventDefault();act(cur.r.type==='clues'&&!cur.show&&cur.clue<4?'clue':'reveal')}
+});
+drawScore();home();
+}
+</script>
+</body>
+</html>
