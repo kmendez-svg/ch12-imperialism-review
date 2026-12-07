@@ -48,6 +48,7 @@ header h1 small{display:block;font:600 15px/1.3 "Source Sans 3",sans-serif;color
     <button data-s="20">0:20</button><button data-s="30">0:30</button><button data-s="60">1:00</button><button data-s="120">2:00</button><button data-s="240">4:00</button>
   </div>
   <button class="hbtn" id="homeBtn">Round board</button>
+  <button class="hbtn" id="muteBtn" aria-pressed="true">Sound on</button>
   <button class="hbtn" id="resetBtn">Reset game</button>
 </header>
 
@@ -158,7 +159,7 @@ const ROUNDS=[
  ['Which article of the Mexican Constitution of 1917 guaranteed an eight hour workday?','Article 123'],
  ['From 1880 to 1914, about 3 million Europeans settled in which Latin American country?','Argentina']
  ]},
-{id:'who',secs:60,title:'Who Am I?',color:'#9fd3a8',blurb:'Guess the person from as few clues as possible.',pts:'4, 3, 2 or 1 points',
+{id:'who',secs:20,title:'Who Am I?',color:'#9fd3a8',blurb:'Guess the person from as few clues as possible.',pts:'4, 3, 2 or 1 points',
  rules:'Reveal one clue at a time. When a student is ready, they write a guess and flip the whiteboard over to lock it in. A correct guess earns the points showing when it was locked. A wrong guess means they sit out the rest of that person.',type:'clues',
  items:[
  {c:['I was a king in southern Africa.','Men came to my country asking for a place to dig for gold.','I signed a document I was told contained my words, then learned I had given away the rights to all the minerals in my country.','I wrote a letter to Queen Victoria complaining that I had been tricked.'],a:'Lobengula'},
@@ -211,9 +212,9 @@ const ROUNDS=[
 
 const app=document.getElementById('app'),scoreEl=document.getElementById('score');
 const LET='ABCDE';
-let st={names:['Player 1','Player 2','Player 3'],pts:[0,0,0],done:{},aw:{}};
+let st={names:['Player 1','Player 2','Player 3'],pts:[0,0,0],done:{},aw:{},fm:{}};
 try{const s=JSON.parse(localStorage.getItem('ch12game')||'null');if(s&&s.pts)st=s}catch(e){}
-st.aw=st.aw||{};
+st.aw=st.aw||{};st.fm=st.fm||{};
 const save=()=>{try{localStorage.setItem('ch12game',JSON.stringify(st))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let cur=null;
@@ -226,7 +227,7 @@ scoreEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
 function give(i,n){st.pts[i]+=n;save();drawScore();if(cur&&cur.r.type!=='final')renderQ()}
 
 function home(){
- cur=null;
+ cur=null;tStop();
  app.innerHTML=`${Object.keys(st.done).length?'<div class="ctrl" style="justify-content:flex-end;margin:0 0 14px"><button class="b1" id="boardWin">Reveal the winner</button></div>':''}<div class="board">${ROUNDS.map((r,i)=>`<button class="tile" data-r="${i}" style="background:${r.color}">${st.done[r.id]?'<span class="done">played</span>':''}<span class="n">Round ${i+1}</span><h2>${r.title}</h2><p>${r.blurb}</p><span class="pts">${r.pts} · ${r.items.length} ${r.type==='final'?'question':'questions'}</span></button>`).join('')}</div>`;
 }
 app.addEventListener('input',e=>{const w=e.target.dataset&&e.target.dataset.w;if(w!=null&&cur)cur.wag[+w]=e.target.value});
@@ -238,17 +239,20 @@ app.addEventListener('click',e=>{
 
 function act(k,i,v){
  const r=cur.r;
- if(k==='reveal')cur.show=true;
- if(k==='clue')cur.clue=Math.min(cur.clue+1,4);
+ if(k==='reveal'){if(cur.show)return;cur.show=true;if(r.type!=='final'){tStop();sfx.reveal()}else sfx.whoosh()}
+ if(k==='clue'){if(cur.clue>=4||cur.show)return;cur.clue++;sfx.whoosh()}
  if(k==='next'){if(cur.q<r.items.length-1){cur.q++;cur.show=false;cur.clue=1}else return home()}
  if(k==='prev'&&cur.q>0){cur.q--;cur.show=false;cur.clue=1}
  if(k==='give'){give(+i,+v);return}
  if(k==='pick'){pick(+i,+v);return}
  if(k==='winner'){showWinner();return}
  if(k==='wager'){
-  const p=+i,got=st.aw.final=st.aw.final||{},prev=got[p]||0,cap=Math.max(st.pts[p]-prev,0);
-  const w=Math.max(0,Math.min(+(cur.wag[p]||0),cap)),d=v==='1'?w:-w,nd=(prev!==0&&Math.sign(prev)===Math.sign(d||(v==='1'?1:-1)))?0:d;
-  st.pts[p]+=nd-prev;if(nd)got[p]=nd;else delete got[p];save();drawScore();renderQ();return}
+  const p=+i,fm=st.fm,got=st.aw.final=st.aw.final||{},prev=got[p]||0,cap=Math.max(st.pts[p]-prev,0);
+  const w=Math.max(0,Math.min(+(cur.wag[p]||0),cap)),want=v==='1'?'c':'w';let nd=0;
+  if(fm[p]===want){delete fm[p];sfx.undo()}else{fm[p]=want;nd=want==='c'?w:-w;want==='c'?sfx.right():sfx.wrong()}
+  st.pts[p]+=nd-prev;if(nd)got[p]=nd;else delete got[p];save();drawScore();renderQ();
+  if(st.names.every((_,j)=>fm[j])&&!cur.winShown){cur.winShown=true;setTimeout(()=>{if(cur&&cur.r.type==='final')showWinner()},1400)}
+  return}
  renderQ();
 }
 
@@ -259,11 +263,14 @@ function awardRow(vals){
 function pick(i,v){
  const k=cur.key,got=st.aw[k]=st.aw[k]||{},prev=got[i]||0,nv=prev===v?0:v;
  st.pts[i]+=nv-prev;if(nv)got[i]=nv;else delete got[i];
+ nv?sfx.ding():sfx.undo();
  save();drawScore();renderQ();
 }
 
 function renderQ(){
- if(cur.key!==cur.r.id+cur.q){cur.key=cur.r.id+cur.q;tSet(cur.r.secs)}
+ cur.key=cur.r.id+cur.q;
+ const ph=cur.key+':'+(cur.r.type==='clues'?cur.clue:'')+(cur.r.type==='final'?(cur.show?'q':'w'):'');
+ if(cur.tk!==ph){cur.tk=ph;tSet(cur.r.secs);if(cur.r.type==='final'?cur.show:!cur.show)tStart()}
  const r=cur.r,it=r.items[cur.q],last=cur.q===r.items.length-1;
  let body='',vals=[];
  if(r.type==='qa'){
@@ -285,7 +292,7 @@ function renderQ(){
  }
  if(r.type==='final'){
   body=`${cur.show?`<p class="prompt">${it.q}</p><div class="answer"><h3>What a strong answer includes</h3><ul>${it.k.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:`<p class="prompt">Category: Resisting imperialism</p>`}
-  <div class="wag">${st.names.map((n,i)=>{const res=(st.aw.final||{})[i]||0,base=st.pts[i]-res,mx=Math.max(base,0);return `<div><label for="w${i}">${esc(n)} wagers</label><input id="w${i}" data-w="${i}" type="number" min="0" max="${mx}" value="${esc(cur.wag[i]??'')}" placeholder="0 to ${mx}"><div class="row"><button class="pk ${res>0?'on':''}" data-act="wager" data-i="${i}" data-v="1">Correct${res>0?' +'+res:''}</button><button class="pk ${res<0?'on neg':''}" data-act="wager" data-i="${i}" data-v="0">Wrong${res<0?' '+res:''}</button></div></div>`}).join('')}</div>`;
+  <div class="wag">${st.names.map((n,i)=>{const res=(st.aw.final||{})[i]||0,base=st.pts[i]-res,mx=Math.max(base,0);return `<div><label for="w${i}">${esc(n)} wagers</label><input id="w${i}" data-w="${i}" type="number" min="0" max="${mx}" value="${esc(cur.wag[i]??'')}" placeholder="0 to ${mx}"><div class="row"><button class="pk ${st.fm[i]==='c'?'on':''}" data-act="wager" data-i="${i}" data-v="1">Correct${st.fm[i]==='c'?' +'+res:''}</button><button class="pk ${st.fm[i]==='w'?'on neg':''}" data-act="wager" data-i="${i}" data-v="0">Wrong${st.fm[i]==='w'?' '+(res||'−0'):''}</button></div></div>`}).join('')}</div>`;
  }
  const clueBtn=r.type==='clues'?`<button class="b2" data-act="clue" ${cur.clue>=4||cur.show?'disabled':''}>Next clue</button>`:'';
  app.innerHTML=`<section class="stage"><div class="top"><span class="chip" style="background:${r.color}">${r.title}</span><span class="count">${r.type==='final'?'Final question':`Question ${cur.q+1} of ${r.items.length}`}</span></div>
@@ -304,31 +311,51 @@ function showWinner(){
  <p class="lab">${tie?'It’s a tie!':'And the winner is'}</p><h2 id="wname">${nm}</h2><p class="big">${top} ${top===1?'point':'points'}</p>
  <ol class="rank">${rows.map(r=>`<li class="${r.p===top?'lead':''}"><span>${esc(r.n)}</span><b>${r.p}</b></li>`).join('')}</ol>
  <button class="b2 wbtn" id="wClose">Close</button>`;
- winEl.hidden=false;document.getElementById('wClose').focus();
+ winEl.hidden=false;document.getElementById('wClose').focus();sfx.fanfare();
 }
 function hideWinner(){winEl.hidden=true}
 winEl.addEventListener('click',e=>{if(e.target===winEl||e.target.id==='wClose')hideWinner()});
 const T={left:30,set:30,id:null,ac:null},tEl=document.getElementById('tmr'),clk=document.getElementById('clock'),goB=document.getElementById('tGo');
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 function tDraw(){clk.textContent=fmt(T.left);tEl.classList.toggle('low',T.left<=5&&T.left>0);goB.textContent=T.id?'Pause':(T.left===0?'Restart':'Start')}
-function beep(){try{const a=T.ac;if(!a)return;[0,.35,.7].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.25,a.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d+.3);o.start(a.currentTime+d);o.stop(a.currentTime+d+.3)})}catch(e){}}
+let muted=false;try{muted=localStorage.getItem('ch12mute')==='1'}catch(e){}
+function ac(){try{T.ac=T.ac||new (window.AudioContext||window.webkitAudioContext)();if(T.ac.state==='suspended')T.ac.resume()}catch(e){}return T.ac}
+document.addEventListener('pointerdown',ac,{capture:true});document.addEventListener('keydown',ac,{capture:true});
+function tone(f,t,d,{type='sine',vol=.2,to=null}={}){
+ const a=T.ac;if(!a||muted)return;try{const s=a.currentTime+t,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,s);if(to)o.frequency.exponentialRampToValueAtTime(to,s+d);g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(vol,s+.01);g.gain.exponentialRampToValueAtTime(0.0001,s+d);o.connect(g);g.connect(a.destination);o.start(s);o.stop(s+d+.02)}catch(e){}}
+const sfx={
+ tick:()=>tone(1200,0,.05,{type:'square',vol:.08}),
+ buzz:()=>{tone(150,0,.6,{type:'sawtooth',vol:.18});tone(155,0,.6,{type:'sawtooth',vol:.12})},
+ reveal:()=>{tone(660,0,.18);tone(880,.1,.3)},
+ whoosh:()=>tone(300,0,.18,{type:'triangle',vol:.12,to:900}),
+ ding:()=>{tone(988,0,.15,{vol:.18});tone(1319,.08,.35,{vol:.18})},
+ undo:()=>tone(400,0,.15,{type:'triangle',vol:.12,to:250}),
+ right:()=>[523,659,784,1047].forEach((f,i)=>tone(f,i*.09,.3,{vol:.16})),
+ wrong:()=>{tone(392,0,.25,{type:'triangle',vol:.16});tone(330,.2,.25,{type:'triangle',vol:.16});tone(262,.4,.5,{type:'triangle',vol:.16})},
+ fanfare:()=>{[[523,0,.15],[523,.15,.15],[523,.3,.15],[659,.45,.5],[587,.95,.15],[659,1.1,.15],[784,1.25,.9]].forEach(([f,t,d])=>{tone(f,t,d,{type:'triangle',vol:.18});tone(f*2,t,d,{vol:.06})})}
+};
+const muteB=document.getElementById('muteBtn');
+function drawMute(){muteB.textContent=muted?'Sound off':'Sound on';muteB.setAttribute('aria-pressed',String(!muted))}
+muteB.onclick=()=>{muted=!muted;try{localStorage.setItem('ch12mute',muted?'1':'0')}catch(e){}drawMute()};drawMute();
 function tStop(){clearInterval(T.id);T.id=null;tDraw()}
 function tSet(s){tStop();T.set=s;T.left=s;tEl.classList.remove('done');tDraw()}
-function tToggle(){
- try{T.ac=T.ac||new (window.AudioContext||window.webkitAudioContext)();T.ac.resume&&T.ac.resume()}catch(e){}
- if(T.id)return tStop();
+function tStart(){
+ if(T.id)return;
  if(T.left===0)T.left=T.set;
  tEl.classList.remove('done');
- const end=Date.now()+T.left*1000;
- T.id=setInterval(()=>{T.left=Math.max(0,Math.ceil((end-Date.now())/1000));if(T.left===0){tStop();tEl.classList.add('done');beep()}tDraw()},200);tDraw();
+ const end=Date.now()+T.left*1000;let last=T.left;
+ T.id=setInterval(()=>{T.left=Math.max(0,Math.ceil((end-Date.now())/1000));
+  if(T.left!==last){last=T.left;if(T.left>0&&T.left<=5)sfx.tick()}
+  if(T.left===0){tStop();tEl.classList.add('done');sfx.buzz()}tDraw()},100);tDraw();
 }
+function tToggle(){ac();if(T.id)tStop();else tStart()}
 goB.onclick=tToggle;
 document.getElementById('tReset').onclick=()=>tSet(T.set);
 tEl.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)tSet(+b.dataset.s)});
 let armed=false;
 document.getElementById('resetBtn').onclick=e=>{
  if(!armed){armed=true;e.target.textContent='Click again to reset';setTimeout(()=>{armed=false;e.target.textContent='Reset game'},3000);return}
- armed=false;e.target.textContent='Reset game';st.pts=[0,0,0];st.done={};st.aw={};save();drawScore();home();
+ armed=false;e.target.textContent='Reset game';st.pts=[0,0,0];st.done={};st.aw={};st.fm={};save();drawScore();home();
 };
 document.addEventListener('keydown',e=>{
  if(!winEl.hidden){if(e.key==='Escape')hideWinner();return}
