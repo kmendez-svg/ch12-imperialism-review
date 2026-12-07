@@ -37,6 +37,7 @@ header h1 small{display:block;font:600 15px/1.3 "Source Sans 3",sans-serif;color
 @keyframes flash{50%{opacity:.4}}
 .tmr button{background:rgba(255,255,255,.14);color:#fff;padding:6px 12px;min-height:40px;font-weight:600;font-size:15px}
 .tmr button.go{background:#1f8a5b;min-width:76px}
+.tb{background:#1f8a5b}.tb:hover{background:#26a36c}
 .tmr button:hover{background:rgba(255,255,255,.26)}.tmr button.go:hover{background:#26a36c}
 </style>
 <header>
@@ -45,6 +46,7 @@ header h1 small{display:block;font:600 15px/1.3 "Source Sans 3",sans-serif;color
     <span class="clock" id="clock" aria-live="off">0:30</span>
     <button class="go" id="tGo">Start</button>
     <button id="tReset">Reset</button>
+    <button id="tAuto" aria-pressed="false">Auto start: off</button>
     <button data-s="20">0:20</button><button data-s="30">0:30</button><button data-s="60">1:00</button><button data-s="120">2:00</button><button data-s="240">4:00</button>
   </div>
   <button class="hbtn" id="homeBtn">Round board</button>
@@ -246,6 +248,7 @@ function act(k,i,v){
  if(k==='give'){give(+i,+v);return}
  if(k==='pick'){pick(+i,+v);return}
  if(k==='winner'){showWinner();return}
+ if(k==='timer'){tToggle();return}
  if(k==='wager'){
   const p=+i,fm=st.fm,got=st.aw.final=st.aw.final||{},prev=got[p]||0,cap=Math.max(st.pts[p]-prev,0);
   const w=Math.max(0,Math.min(+(cur.wag[p]||0),cap)),want=v==='1'?'c':'w';let nd=0;
@@ -270,7 +273,8 @@ function pick(i,v){
 function renderQ(){
  cur.key=cur.r.id+cur.q;
  const ph=cur.key+':'+(cur.r.type==='clues'?cur.clue:'')+(cur.r.type==='final'?(cur.show?'q':'w'):'');
- if(cur.tk!==ph){cur.tk=ph;tSet(cur.r.secs);if(cur.r.type==='final'?cur.show:!cur.show)tStart()}
+ const live=cur.r.type==='final'?cur.show:!cur.show;
+ if(cur.tk!==ph){cur.tk=ph;tSet(cur.r.secs);if(auto&&live)tStart()}
  const r=cur.r,it=r.items[cur.q],last=cur.q===r.items.length-1;
  let body='',vals=[];
  if(r.type==='qa'){
@@ -297,7 +301,7 @@ function renderQ(){
  const clueBtn=r.type==='clues'?`<button class="b2" data-act="clue" ${cur.clue>=4||cur.show?'disabled':''}>Next clue</button>`:'';
  app.innerHTML=`<section class="stage"><div class="top"><span class="chip" style="background:${r.color}">${r.title}</span><span class="count">${r.type==='final'?'Final question':`Question ${cur.q+1} of ${r.items.length}`}</span></div>
  ${body}
- <div class="ctrl">${clueBtn}<button class="b1" data-act="reveal" ${cur.show?'disabled':''}>${r.type==='final'?'Reveal question':'Reveal answer'}</button>${cur.q>0?'<button class="b2" data-act="prev">Back</button>':''}<button class="b2" data-act="next">${last?'Back to board':'Next'}</button>${r.type==='final'&&cur.show?'<button class="b1" data-act="winner">Reveal the winner</button>':''}</div>
+ <div class="ctrl">${live?`<button class="b1 tb" data-act="timer">${T.id?'Pause timer':'Start timer'}</button>`:''}${clueBtn}<button class="b1" data-act="reveal" ${cur.show?'disabled':''}>${r.type==='final'?'Reveal question':'Reveal answer'}</button>${cur.q>0?'<button class="b2" data-act="prev">Back</button>':''}<button class="b2" data-act="next">${last?'Back to board':'Next'}</button>${r.type==='final'&&cur.show?'<button class="b1" data-act="winner">Reveal the winner</button>':''}</div>
  ${r.type!=='final'&&cur.show?awardRow(vals):''}</section>`;
 }
 
@@ -317,7 +321,7 @@ function hideWinner(){winEl.hidden=true}
 winEl.addEventListener('click',e=>{if(e.target===winEl||e.target.id==='wClose')hideWinner()});
 const T={left:30,set:30,id:null,ac:null},tEl=document.getElementById('tmr'),clk=document.getElementById('clock'),goB=document.getElementById('tGo');
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-function tDraw(){clk.textContent=fmt(T.left);tEl.classList.toggle('low',T.left<=5&&T.left>0);goB.textContent=T.id?'Pause':(T.left===0?'Restart':'Start')}
+function tDraw(){document.querySelectorAll('[data-act="timer"]').forEach(b=>b.textContent=T.id?'Pause timer':(T.left===0?'Restart timer':'Start timer'));clk.textContent=fmt(T.left);tEl.classList.toggle('low',T.left<=5&&T.left>0);goB.textContent=T.id?'Pause':(T.left===0?'Restart':'Start')}
 let muted=false;try{muted=localStorage.getItem('ch12mute')==='1'}catch(e){}
 function ac(){try{T.ac=T.ac||new (window.AudioContext||window.webkitAudioContext)();if(T.ac.state==='suspended')T.ac.resume()}catch(e){}return T.ac}
 document.addEventListener('pointerdown',ac,{capture:true});document.addEventListener('keydown',ac,{capture:true});
@@ -334,6 +338,10 @@ const sfx={
  wrong:()=>{tone(392,0,.25,{type:'triangle',vol:.16});tone(330,.2,.25,{type:'triangle',vol:.16});tone(262,.4,.5,{type:'triangle',vol:.16})},
  fanfare:()=>{[[523,0,.15],[523,.15,.15],[523,.3,.15],[659,.45,.5],[587,.95,.15],[659,1.1,.15],[784,1.25,.9]].forEach(([f,t,d])=>{tone(f,t,d,{type:'triangle',vol:.18});tone(f*2,t,d,{vol:.06})})}
 };
+let auto=false;try{auto=localStorage.getItem('ch12auto')==='1'}catch(e){}
+const autoB=document.getElementById('tAuto');
+function drawAuto(){autoB.textContent='Auto start: '+(auto?'on':'off');autoB.setAttribute('aria-pressed',String(auto))}
+autoB.onclick=()=>{auto=!auto;try{localStorage.setItem('ch12auto',auto?'1':'0')}catch(e){}drawAuto()};drawAuto();
 const muteB=document.getElementById('muteBtn');
 function drawMute(){muteB.textContent=muted?'Sound off':'Sound on';muteB.setAttribute('aria-pressed',String(!muted))}
 muteB.onclick=()=>{muted=!muted;try{localStorage.setItem('ch12mute',muted?'1':'0')}catch(e){}drawMute()};drawMute();
