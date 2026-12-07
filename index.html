@@ -118,6 +118,22 @@ main{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 24px}
 .reset{position:fixed;right:10px;bottom:118px;z-index:6;background:rgba(255,255,255,.12);color:#cfe0f0;font-size:14px;padding:6px 12px;min-height:36px}
 @media(max-width:700px){.score{grid-template-columns:1fr;gap:6px}.p .s{font-size:26px}body{padding-bottom:230px}.reset{bottom:200px}}
 </style>
+<style>
+.win{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(6,14,24,.82);padding:20px}
+.win[hidden]{display:none}
+.wcard{background:var(--card);color:var(--ink);border-radius:22px;padding:clamp(24px,4vw,48px);width:min(640px,100%);text-align:center;box-shadow:0 14px 0 rgba(0,0,0,.3);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.wcard .lab{font-weight:700;color:var(--pink);font-size:18px;margin:0}
+.wcard h2{font-size:clamp(44px,7vw,80px);margin:8px 0 4px}
+.wcard .big{font:400 clamp(28px,3vw,36px) "DM Serif Display",serif;color:var(--soft);margin:0 0 22px}
+.crown{width:84px;height:60px;margin:0 auto 6px;display:block}
+.rank{list-style:none;padding:0;margin:0 0 24px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.rank li{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:12px;background:light-dark(#eef3f8,#1b3350);font-size:20px;font-weight:600}
+.rank li.lead{background:var(--gold);color:#14202e}
+.rank b{font-family:"DM Serif Display",serif;font-weight:400;font-size:26px}
+.wbtn{margin-top:22px}
+</style>
+<div class="win" id="win" hidden role="dialog" aria-modal="true" aria-labelledby="wname"><div class="wcard" id="wcard"></div></div>
 <div class="score" id="score"></div>
 
 <script>
@@ -156,8 +172,8 @@ const ROUNDS=[
  {c:['The army, foreign capitalists, large landowners, and the Catholic Church did well under me.','Under my rule, 95 percent of the rural population owned no land.','I ruled Mexico as a dictator from 1877 to 1911.','Francisco Madero forced me from power.'],a:'Porfirio Díaz'},
  {c:['I came from the southern Mexican state of Morelos.','I led landless peasants to seize and redistribute the estates of wealthy landholders.','I refused to disarm, even after Madero took power.','My followers fought under the cry “Tierra y Libertad.”'],a:'Emiliano Zapata'}
  ]},
-{id:'time',secs:60,title:'Timeline Lock',color:'#c3b2e8',blurb:'Put five events in the right order.',pts:'3 or 1 points',
- rules:'Write the five letters in order from earliest to latest. Three points for a perfect order. One point if only two events are swapped. Set 4 mixes all three lessons.',type:'order',
+{id:'time',secs:60,title:'Timeline Lock',color:'#c3b2e8',blurb:'Put five events in the right order.',pts:'1 point per event in the right spot',
+ rules:'Write the five letters in order from earliest to latest. One point for each event in the right spot, up to 5.',type:'order',
  items:[
  {t:'Set 1: Africa',e:[['Liberia declares itself an independent republic',1847],['Zulu chief Cetewayo surrenders to the British',1879],['Berlin Conference begins',1884],['Lobengula signs away mining rights to Rhodes’s agents',1888],['Boer War begins',1899]],mix:[3,0,4,2,1]},
  {t:'Set 2: India',e:[['Macaulay speaks to Parliament about Indian education',1835],['Sepoys rise up in the Great Rebellion',1857],['Queen Victoria becomes Empress of India',1876],['Indian National Congress is founded',1885],['Gandhi goes to South Africa to work for a law firm',1893]],mix:[2,4,0,3,1]},
@@ -211,10 +227,11 @@ function give(i,n){st.pts[i]+=n;save();drawScore();if(cur&&cur.r.type!=='final')
 
 function home(){
  cur=null;
- app.innerHTML=`<div class="board">${ROUNDS.map((r,i)=>`<button class="tile" data-r="${i}" style="background:${r.color}">${st.done[r.id]?'<span class="done">played</span>':''}<span class="n">Round ${i+1}</span><h2>${r.title}</h2><p>${r.blurb}</p><span class="pts">${r.pts} · ${r.items.length} ${r.type==='final'?'question':'questions'}</span></button>`).join('')}</div>`;
+ app.innerHTML=`${Object.keys(st.done).length?'<div class="ctrl" style="justify-content:flex-end;margin:0 0 14px"><button class="b1" id="boardWin">Reveal the winner</button></div>':''}<div class="board">${ROUNDS.map((r,i)=>`<button class="tile" data-r="${i}" style="background:${r.color}">${st.done[r.id]?'<span class="done">played</span>':''}<span class="n">Round ${i+1}</span><h2>${r.title}</h2><p>${r.blurb}</p><span class="pts">${r.pts} · ${r.items.length} ${r.type==='final'?'question':'questions'}</span></button>`).join('')}</div>`;
 }
 app.addEventListener('input',e=>{const w=e.target.dataset&&e.target.dataset.w;if(w!=null&&cur)cur.wag[+w]=e.target.value});
 app.addEventListener('click',e=>{
+ if(e.target.closest('#boardWin')){showWinner();return}
  const t=e.target.closest('[data-r]');if(t&&!cur){cur={r:ROUNDS[+t.dataset.r],q:0,show:false,clue:1,wag:{}};st.done[cur.r.id]=1;save();renderQ();return}
  const a=e.target.closest('[data-act]');if(!a)return;act(a.dataset.act,a.dataset.i,a.dataset.v);
 });
@@ -227,6 +244,7 @@ function act(k,i,v){
  if(k==='prev'&&cur.q>0){cur.q--;cur.show=false;cur.clue=1}
  if(k==='give'){give(+i,+v);return}
  if(k==='pick'){pick(+i,+v);return}
+ if(k==='winner'){showWinner();return}
  if(k==='wager'){
   const p=+i,got=st.aw.final=st.aw.final||{},prev=got[p]||0,cap=Math.max(st.pts[p]-prev,0);
   const w=Math.max(0,Math.min(+(cur.wag[p]||0),cap)),d=v==='1'?w:-w,nd=(prev!==0&&Math.sign(prev)===Math.sign(d||(v==='1'?1:-1)))?0:d;
@@ -259,7 +277,7 @@ function renderQ(){
  }
  if(r.type==='order'){
   body=`<p class="prompt">${it.t}</p><div class="opts">${it.mix.map((m,i)=>`<div class="opt"><b>${LET[i]}</b><span>${it.e[m][0]}</span></div>`).join('')}</div>${cur.show?`<div class="answer"><h3>${it.e.map((_,k)=>LET[it.mix.indexOf(k)]).join('  ')}</h3><ul>${it.e.map((x,k)=>`<li><b>${LET[it.mix.indexOf(k)]}</b> ${x[1]}: ${x[0]}</li>`).join('')}</ul></div>`:''}`;
-  vals=[3,1];
+  vals=[1,2,3,4,5];
  }
  if(r.type==='odd'){
   body=`<div class="opts">${it.o.map((o,i)=>`<div class="opt ${cur.show&&i===it.a?'right':''}"><b>${LET[i]}</b><span>${o}</span></div>`).join('')}</div>${cur.show?`<div class="answer"><h3>${it.o[it.a]}</h3><p>${it.w}</p></div>`:''}`;
@@ -272,11 +290,24 @@ function renderQ(){
  const clueBtn=r.type==='clues'?`<button class="b2" data-act="clue" ${cur.clue>=4||cur.show?'disabled':''}>Next clue</button>`:'';
  app.innerHTML=`<section class="stage"><div class="top"><span class="chip" style="background:${r.color}">${r.title}</span><span class="count">${r.type==='final'?'Final question':`Question ${cur.q+1} of ${r.items.length}`}</span></div>
  ${body}
- <div class="ctrl">${clueBtn}<button class="b1" data-act="reveal" ${cur.show?'disabled':''}>${r.type==='final'?'Reveal question':'Reveal answer'}</button>${cur.q>0?'<button class="b2" data-act="prev">Back</button>':''}<button class="b2" data-act="next">${last?'Back to board':'Next'}</button></div>
+ <div class="ctrl">${clueBtn}<button class="b1" data-act="reveal" ${cur.show?'disabled':''}>${r.type==='final'?'Reveal question':'Reveal answer'}</button>${cur.q>0?'<button class="b2" data-act="prev">Back</button>':''}<button class="b2" data-act="next">${last?'Back to board':'Next'}</button>${r.type==='final'&&cur.show?'<button class="b1" data-act="winner">Reveal the winner</button>':''}</div>
  ${r.type!=='final'&&cur.show?awardRow(vals):''}</section>`;
 }
 
 document.getElementById('homeBtn').onclick=home;
+const winEl=document.getElementById('win'),wcard=document.getElementById('wcard');
+function showWinner(){
+ const rows=st.names.map((n,i)=>({n:n||('Player '+(i+1)),p:st.pts[i]})).sort((a,b)=>b.p-a.p);
+ const top=rows[0].p,ws=rows.filter(r=>r.p===top),tie=ws.length>1;
+ const names=ws.map(r=>esc(r.n));const nm=names.length>2?names.slice(0,-1).join(', ')+' and '+names.at(-1):names.join(' and ');
+ wcard.innerHTML=`<svg class="crown" viewBox="0 0 84 60" aria-hidden="true"><path d="M6 52 L10 16 L28 34 L42 6 L56 34 L74 16 L78 52 Z" fill="#e9b949" stroke="#b8891f" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="50" width="72" height="8" rx="3" fill="#d9a233"/><circle cx="42" cy="6" r="5" fill="#e5587a"/><circle cx="10" cy="16" r="4" fill="#e5587a"/><circle cx="74" cy="16" r="4" fill="#e5587a"/></svg>
+ <p class="lab">${tie?'It’s a tie!':'And the winner is'}</p><h2 id="wname">${nm}</h2><p class="big">${top} ${top===1?'point':'points'}</p>
+ <ol class="rank">${rows.map(r=>`<li class="${r.p===top?'lead':''}"><span>${esc(r.n)}</span><b>${r.p}</b></li>`).join('')}</ol>
+ <button class="b2 wbtn" id="wClose">Close</button>`;
+ winEl.hidden=false;document.getElementById('wClose').focus();
+}
+function hideWinner(){winEl.hidden=true}
+winEl.addEventListener('click',e=>{if(e.target===winEl||e.target.id==='wClose')hideWinner()});
 const T={left:30,set:30,id:null,ac:null},tEl=document.getElementById('tmr'),clk=document.getElementById('clock'),goB=document.getElementById('tGo');
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 function tDraw(){clk.textContent=fmt(T.left);tEl.classList.toggle('low',T.left<=5&&T.left>0);goB.textContent=T.id?'Pause':(T.left===0?'Restart':'Start')}
@@ -300,6 +331,7 @@ document.getElementById('resetBtn').onclick=e=>{
  armed=false;e.target.textContent='Reset game';st.pts=[0,0,0];st.done={};st.aw={};save();drawScore();home();
 };
 document.addEventListener('keydown',e=>{
+ if(!winEl.hidden){if(e.key==='Escape')hideWinner();return}
  if(e.target.matches('input'))return;
  if(e.key==='t'||e.key==='T'){tToggle();return}
  if(!cur)return;
