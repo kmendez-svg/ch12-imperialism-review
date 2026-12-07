@@ -109,6 +109,8 @@ main{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 24px}
 .wag input{width:100%;font-size:18px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px}
 .wag .row{display:flex;gap:8px}
 .wag .row button{flex:1}
+.soon{margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--gold);color:#14202e;border-radius:12px;padding:10px 16px;font-weight:700;font-size:20px}
+.soon b{font-family:"DM Serif Display",serif;font-size:30px;font-weight:400}
 </style>
 
 <style>
@@ -229,6 +231,7 @@ scoreEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
 function give(i,n){st.pts[i]+=n;save();drawScore();if(cur&&cur.r.type!=='final')renderQ()}
 
 function home(){
+ if(typeof W!=='undefined'&&W.id){clearInterval(W.id);W.id=null}
  cur=null;tStop();
  app.innerHTML=`${Object.keys(st.done).length?'<div class="ctrl" style="justify-content:flex-end;margin:0 0 14px"><button class="b1" id="boardWin">Reveal the winner</button></div>':''}<div class="board">${ROUNDS.map((r,i)=>`<button class="tile" data-r="${i}" style="background:${r.color}">${st.done[r.id]?'<span class="done">played</span>':''}<span class="n">Round ${i+1}</span><h2>${r.title}</h2><p>${r.blurb}</p><span class="pts">${r.pts} · ${r.items.length} ${r.type==='final'?'question':'questions'}</span></button>`).join('')}</div>`;
 }
@@ -247,14 +250,15 @@ function act(k,i,v){
  if(k==='prev'&&cur.q>0){cur.q--;cur.show=false;cur.clue=1}
  if(k==='give'){give(+i,+v);return}
  if(k==='pick'){pick(+i,+v);return}
- if(k==='winner'){showWinner();return}
+ if(k==='winner'){stopSoon();finalize();return}
+ if(k==='wait'){stopSoon();return}
  if(k==='timer'){tToggle();return}
  if(k==='wager'){
   const p=+i,fm=st.fm,got=st.aw.final=st.aw.final||{},prev=got[p]||0,cap=Math.max(st.pts[p]-prev,0);
   const w=Math.max(0,Math.min(+(cur.wag[p]||0),cap)),want=v==='1'?'c':'w';let nd=0;
   if(fm[p]===want){delete fm[p];sfx.undo()}else{fm[p]=want;nd=want==='c'?w:-w;want==='c'?sfx.right():sfx.wrong()}
   st.pts[p]+=nd-prev;if(nd)got[p]=nd;else delete got[p];save();drawScore();renderQ();
-  if(st.names.every((_,j)=>fm[j])&&!cur.winShown){cur.winShown=true;setTimeout(()=>{if(cur&&cur.r.type==='final')showWinner()},1400)}
+  if(!cur.winShown&&Object.keys(fm).length)soon();else stopSoon();
   return}
  renderQ();
 }
@@ -302,6 +306,7 @@ function renderQ(){
  app.innerHTML=`<section class="stage"><div class="top"><span class="chip" style="background:${r.color}">${r.title}</span><span class="count">${r.type==='final'?'Final question':`Question ${cur.q+1} of ${r.items.length}`}</span></div>
  ${body}
  <div class="ctrl">${live?`<button class="b1 tb" data-act="timer">${T.id?'Pause timer':'Start timer'}</button>`:''}${clueBtn}<button class="b1" data-act="reveal" ${cur.show?'disabled':''}>${r.type==='final'?'Reveal question':'Reveal answer'}</button>${cur.q>0?'<button class="b2" data-act="prev">Back</button>':''}<button class="b2" data-act="next">${last?'Back to board':'Next'}</button>${r.type==='final'&&cur.show?'<button class="b1" data-act="winner">Reveal the winner</button>':''}</div>
+ ${r.type==='final'&&W.id?`<div class="soon" role="status">Winner in <b id="soonN">${W.n}</b>… <button class="b2" data-act="wait">Wait</button></div>`:''}
  ${r.type!=='final'&&cur.show?awardRow(vals):''}</section>`;
 }
 
@@ -318,6 +323,17 @@ function showWinner(){
  winEl.hidden=false;document.getElementById('wClose').focus();sfx.fanfare();
 }
 function hideWinner(){winEl.hidden=true}
+const W={id:null,n:4};
+function soon(){clearInterval(W.id);W.n=4;W.id=setInterval(()=>{W.n--;const e=document.getElementById('soonN');if(e)e.textContent=W.n;if(W.n<=0){stopSoon();finalize()}},1000);renderQ()}
+function stopSoon(){if(!W.id)return;clearInterval(W.id);W.id=null;if(cur&&cur.r.type==='final')renderQ()}
+function finalize(){
+ if(cur&&cur.r.type==='final'){
+  const fm=st.fm,got=st.aw.final=st.aw.final||{};
+  st.names.forEach((_,p)=>{if(fm[p])return;const prev=got[p]||0,cap=Math.max(st.pts[p]-prev,0),w=Math.max(0,Math.min(+(cur.wag[p]||0),cap));fm[p]='w';st.pts[p]+=-w-prev;if(w)got[p]=-w;else delete got[p]});
+  cur.winShown=true;save();drawScore();renderQ();
+ }
+ showWinner();
+}
 winEl.addEventListener('click',e=>{if(e.target===winEl||e.target.id==='wClose')hideWinner()});
 const T={left:30,set:30,id:null,ac:null},tEl=document.getElementById('tmr'),clk=document.getElementById('clock'),goB=document.getElementById('tGo');
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
